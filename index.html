@@ -1,0 +1,869 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!-- ═══ PWA META ═══════════════════════════════════════════ -->
+    <link rel="manifest" href="./manifest.json">
+    <meta name="theme-color" content="#4f46e5">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="PokéLalo">
+    <link rel="apple-touch-icon" href="./icons/icon-192.png">
+    <!-- ════════════════════════════════════════════════════════ -->
+    <title>Colección de Cartas Pokémon - Lalo</title>
+    <!-- Tailwind CSS con soporte para modo oscuro -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+        }
+    </script>
+    <!-- Configuración de la fuente Inter -->
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            transition: background-color 0.3s ease;
+            background-attachment: fixed;
+            background-size: cover;
+            background-position: center;
+        }
+        .rareza-icon {
+            height: 1.2rem; 
+            width: auto;
+            display: inline-block;
+            vertical-align: middle;
+            margin-right: 0.25rem;
+        }
+        .drop-target {
+            border: 2px dashed #6366f1 !important;
+            transform: scale(1.02);
+            opacity: 0.7;
+        }
+        .card-img-container {
+            position: relative;
+            width: 100%;
+            aspect-ratio: 7/10;
+            background-color: rgba(255, 255, 255, 0.1);
+            overflow: hidden;
+        }
+        /* Transparencia del 50% con blur para legibilidad */
+        .bg-card-custom {
+            background-color: rgba(255, 255, 255, 0.5);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+        }
+        .dark .bg-card-custom {
+            background-color: rgba(31, 41, 55, 0.7);
+        }
+    </style>
+</head>
+<body class="min-h-screen bg-gray-100 dark:bg-gray-900 text-gray-900 dark:text-gray-100">
+    <!-- Pantalla de Carga -->
+    <div id="loading-overlay" class="fixed inset-0 bg-gray-900 bg-opacity-80 flex items-center justify-center z-50 transition-opacity duration-300">
+        <div class="text-white text-xl flex items-center space-x-2">
+            <svg class="animate-spin h-6 w-6 text-yellow-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+            </svg>
+            <span id="loading-text" class="font-bold uppercase tracking-widest text-sm text-white">Iniciando Lalo...</span>
+        </div>
+    </div>
+
+    <!-- Menú Superior -->
+    <div class="sticky top-0 z-30 bg-white/70 dark:bg-gray-800/70 backdrop-blur-lg border-b dark:border-gray-700 shadow-sm">
+        <div class="container mx-auto px-4 h-14 flex items-center justify-between">
+            <div id="user-id-display" class="font-mono text-[10px] bg-white/50 dark:bg-gray-700/50 px-2 py-1 rounded border dark:border-gray-600 truncate max-w-[120px] md:max-w-none">
+                Conectando...
+            </div>
+            
+            
+            <div id="offline-badge" class="hidden items-center gap-1 px-2 py-1 rounded-full bg-red-600 text-white text-[9px] font-black uppercase tracking-widest">
+                <span>📵</span> Offline
+            </div>
+            <div class="relative inline-block text-left">
+                
+                <button id="install-pwa-btn" onclick="window.installPWA()"
+                    class="hidden items-center gap-2 px-3 py-1.5 rounded-lg bg-green-600 text-white hover:bg-green-700 transition font-black text-[10px] uppercase tracking-widest shadow-md">
+                    📲 Instalar
+                </button>
+                <button id="theme-menu-button" onclick="window.toggleThemeMenu()" class="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 transition font-black text-[10px] uppercase tracking-widest shadow-md">
+                    🎨 Tema
+                    <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                </button>
+                <div id="theme-dropdown" class="hidden absolute right-0 mt-2 w-48 rounded-xl bg-white dark:bg-gray-800 shadow-2xl border dark:border-gray-700 ring-1 ring-black ring-opacity-5 overflow-hidden">
+                    <div class="py-1 text-[10px] font-black uppercase text-gray-800 dark:text-white">
+                        <button onclick="window.setTheme('light')" class="flex items-center w-full px-4 py-2.5 hover:bg-gray-100 dark:hover:bg-gray-700 transition border-b dark:border-gray-700 last:border-0">☀️ Claro</button>
+                        <button onclick="window.setTheme('dark')" class="flex items-center w-full px-4 py-2.5 hover:bg-gray-100 dark:hover:bg-gray-700 transition border-b dark:border-gray-700 last:border-0">🌙 Oscuro</button>
+                        <button onclick="window.setTheme('system')" class="flex items-center w-full px-4 py-2.5 hover:bg-gray-100 dark:hover:bg-gray-700 transition border-b dark:border-gray-700 last:border-0">💻 Sistema</button>
+                        <button onclick="window.promptCustomBackground()" class="flex items-center w-full px-4 py-2.5 bg-indigo-50 dark:bg-indigo-900/20 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-100 dark:hover:bg-indigo-900/40 transition">🌅 Imagen de Fondo</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Contenedor Principal -->
+    <div id="app-container" class="container mx-auto p-4 md:p-8 hidden">
+        <h1 class="text-5xl font-black mb-6 border-b-8 border-indigo-500/30 pb-3 text-center md:text-left tracking-tighter uppercase italic">Mis Cartas</h1>
+
+        <!-- Barra de Pestañas -->
+        <div class="flex flex-wrap border-b border-gray-300 dark:border-gray-700 mb-8 bg-white/40 dark:bg-gray-800/40 rounded-t-2xl p-2 shadow-inner backdrop-blur-sm" id="tabs-container">
+            <button id="tab-total" data-collection-id="TOTAL" class="tab-button py-2 px-6 text-xs font-black uppercase tracking-widest transition duration-150 border-b-4 border-transparent rounded-t-lg" onclick="window.setActiveTab('TOTAL')">TOTAL</button>
+            <button id="add-tab-button" class="flex items-center justify-center w-10 h-10 ml-2 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white shadow-lg transition active:scale-90" onclick="window.openCreateCollectionModal()" title="Crear Nueva Colección">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M10 5a1 1 0 011 1v3h3a1 1 0 110 2h-3v3a1 1 0 11-2 0v-3H6a1 1 0 110-2h3V6a1 1 0 011-1z" clip-rule="evenodd" /></svg>
+            </button>
+        </div>
+
+        <div id="collection-content"></div>
+    </div>
+
+    <!-- MODALES -->
+    <div id="create-collection-modal" class="fixed inset-0 bg-gray-900 bg-opacity-80 hidden items-center justify-center z-40 p-4 backdrop-blur-sm">
+        <div class="bg-white dark:bg-gray-800 rounded-3xl shadow-2xl p-8 w-full max-w-lg border dark:border-gray-700 text-gray-900 dark:text-white">
+            <h3 id="collection-modal-title" class="text-3xl font-black mb-6 border-b dark:border-gray-700 pb-2 uppercase tracking-tighter italic">Nueva Colección</h3>
+            <form id="create-collection-form" onsubmit="window.saveCollection(event)">
+                <input type="hidden" id="edit-collection-id">
+                <div class="space-y-5">
+                    <div>
+                        <label class="block text-[10px] font-black uppercase text-gray-400 mb-1 tracking-widest">Nombre del Set</label>
+                        <input type="text" id="collection-nombre" required class="w-full border-2 dark:border-gray-600 bg-transparent p-3 rounded-xl focus:border-indigo-500 outline-none transition font-bold">
+                    </div>
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-[10px] font-black uppercase text-gray-400 mb-1 tracking-widest">Abreviación</label>
+                            <input type="text" id="collection-abreviacion" required maxlength="5" class="w-full border-2 dark:border-gray-600 bg-transparent p-3 rounded-xl uppercase font-black text-indigo-600">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-black uppercase text-gray-400 mb-1 tracking-widest">Total Cartas</label>
+                            <input type="number" id="collection-cantidad" required min="1" class="w-full border-2 dark:border-gray-600 bg-transparent p-3 rounded-xl font-bold">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-black uppercase text-gray-400 mb-1 tracking-widest">Color</label>
+                        <input type="color" id="collection-color" value="#4f46e5" class="w-full h-12 rounded-xl cursor-pointer bg-transparent border-2 dark:border-gray-600 p-1">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-black uppercase text-gray-400 mb-1 tracking-widest">URL Logo</label>
+                        <input type="url" id="collection-imagen" required class="w-full border-2 dark:border-gray-600 bg-transparent p-3 rounded-xl text-sm" placeholder="https://...">
+                    </div>
+                </div>
+                <div class="flex justify-end gap-3 mt-10">
+                    <button type="button" class="bg-gray-100 dark:bg-gray-700 px-8 py-3 rounded-2xl font-black uppercase text-[10px] tracking-widest" onclick="window.closeCreateCollectionModal()">Cancelar</button>
+                    <button type="submit" class="bg-indigo-600 text-white px-10 py-3 rounded-2xl font-black shadow-xl hover:bg-indigo-700 transition uppercase text-[10px] tracking-widest">Guardar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal Agregar Carta -->
+    <div id="add-card-modal" class="fixed inset-0 bg-gray-900 bg-opacity-80 hidden items-center justify-center z-40 p-4 backdrop-blur-sm">
+        <div class="bg-white dark:bg-gray-800 rounded-3xl shadow-2xl p-8 w-full max-w-lg max-h-[90vh] overflow-y-auto border dark:border-gray-700 text-gray-900 dark:text-white">
+            <h3 class="text-3xl font-black mb-6 border-b dark:border-gray-700 pb-2 text-center uppercase tracking-tighter italic">Gestionar Carta</h3>
+            <form id="add-card-form" onsubmit="window.saveCard(event)">
+                <input type="hidden" id="card-collection-id">
+                <input type="hidden" id="card-collection-total-cards">
+                <input type="hidden" id="card-document-id">
+                <div class="space-y-5">
+                    <div class="grid grid-cols-3 gap-4 text-left">
+                        <div class="col-span-1">
+                            <label class="block text-[10px] font-black uppercase text-gray-400 mb-1 tracking-widest">Nº</label>
+                            <div class="flex items-center">
+                                <input type="number" id="card-numero" required min="1" class="w-full border-2 dark:border-gray-600 bg-transparent p-3 rounded-l-xl focus:border-indigo-500 outline-none font-bold">
+                                <span id="card-numero-total" class="bg-gray-100 dark:bg-gray-700 border-2 border-l-0 dark:border-gray-600 px-3 py-3 rounded-r-xl text-[10px] font-black text-gray-400 whitespace-nowrap">/ ?</span>
+                            </div>
+                        </div>
+                        <div class="col-span-2">
+                            <label class="block text-[10px] font-black uppercase text-gray-400 mb-1 tracking-widest">Nombre</label>
+                            <input type="text" id="card-nombre" required class="w-full border-2 dark:border-gray-600 bg-transparent p-3 rounded-xl focus:border-indigo-500 outline-none font-bold uppercase">
+                        </div>
+                    </div>
+                    <div class="text-left">
+                        <label class="block text-[10px] font-black uppercase text-gray-400 mb-1 tracking-widest">Imagen</label>
+                        <input type="url" id="card-imagen" placeholder="URL" class="w-full border-2 dark:border-gray-600 bg-transparent p-3 rounded-xl mb-2 text-xs font-bold">
+                        <input type="file" id="card-imagen-file" accept="image/*" class="w-full border-2 dark:border-gray-600 bg-transparent p-2 rounded-xl text-[10px] font-black uppercase">
+                    </div>
+                    <div class="grid grid-cols-2 gap-4 text-left">
+                        <div>
+                            <label class="block text-[10px] font-black uppercase text-gray-400 mb-1 tracking-widest">Tipo</label>
+                            <select id="card-tipo" required class="w-full border-2 dark:border-gray-600 bg-transparent p-3 rounded-xl font-bold appearance-none dark:text-white"></select>
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-black uppercase text-gray-400 mb-1 tracking-widest">Rareza</label>
+                            <select id="card-rareza" required class="w-full border-2 dark:border-gray-600 bg-transparent p-3 rounded-xl font-bold appearance-none dark:text-white" onchange="window.updateRarityImagePreview()"></select>
+                        </div>
+                    </div>
+                    <input type="hidden" id="card-rareza-imagen">
+                </div>
+                <div class="flex justify-end gap-3 mt-10">
+                    <button type="button" class="bg-gray-100 dark:bg-gray-700 px-8 py-3 rounded-2xl font-black uppercase text-[10px] tracking-widest" onclick="window.closeAddCardModal()">Cancelar</button>
+                    <button type="submit" class="bg-indigo-600 text-white px-10 py-3 rounded-2xl font-black shadow-xl hover:bg-indigo-700 transition uppercase text-[10px] tracking-widest active:scale-95">Guardar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Confirmación -->
+    <div id="confirm-modal" class="fixed inset-0 bg-gray-900 bg-opacity-80 hidden items-center justify-center z-50 p-4 backdrop-blur-sm">
+        <div class="bg-white dark:bg-gray-800 rounded-3xl shadow-2xl p-8 w-full max-w-sm text-center border dark:border-gray-700 text-gray-900 dark:text-white">
+            <h3 class="text-xl font-black mb-4 uppercase tracking-tighter italic">Confirmar</h3>
+            <input type="hidden" id="delete-action-id">
+            <input type="hidden" id="delete-action-type">
+            <p id="confirm-text" class="mb-8 text-gray-600 dark:text-gray-400 font-bold"></p>
+            <div class="flex gap-2">
+                <button class="bg-gray-200 dark:bg-gray-700 px-6 py-2 rounded-xl font-black w-full uppercase text-[10px]" onclick="window.closeConfirmModal()">No</button>
+                <button class="bg-red-600 text-white px-6 py-2 rounded-xl font-black w-full uppercase text-[10px] shadow-lg" onclick="window.handleConfirmedDelete()">Borrar</button>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, enableIndexedDbPersistence, doc, addDoc, setDoc, onSnapshot, collection, query, where, updateDoc, deleteDoc, getDocs, writeBatch } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // --- 1. CONFIGURACIÓN ---
+        const POKEMON_TYPES = ["PLANTA", "FUEGO", "AGUA", "ELECTRICO", "PSIQUICO", "LUCHA", "OSCURO", "METAL", "DRAGON", "NORMAL", "HERRAMIENTA"];
+        const DEFAULT_RARITIES = ["COMUN", "INFRECUENTE", "RARA", "DOBLE RARA", "RARA ILUSTRACION", "RARA ILUSTRACION ESPECIAL", "RARA ULTRA", "RARA HIPER", "RARA AS TACTICO", "PROMO", "RARA BICOLOR", "RARA DORADA"];
+        const CARD_VARIANTS = [
+            { key: 'normal', label: 'Normal', abreviacion: 'N', color: '#3b82f6' },
+            { key: 'normalex', label: 'Normal EX', abreviacion: 'NX', color: '#16a34a' },
+            { key: 'holografica', label: 'Holográfica', abreviacion: 'H', color: '#facc15' },
+            { key: 'pokeball', label: 'Pokeball', abreviacion: 'P', color: '#ef4444' },
+            { key: 'masterball', label: 'Master Ball', abreviacion: 'M', color: '#a855f7' }, 
+        ];
+        const LOCAL_STORAGE_KEY = 'pokemon_collection_lalo';
+        const RARITY_LOCAL_KEY = 'pokemon_rarity_definitions';
+
+        const appId = typeof __app_id !== 'undefined' ? __app_id : "pokemon-app-lalo";
+        let userId = 'anonimo';
+        let isFirebaseEnabled = false;
+        let collectionsData = {};
+        let allCards = [];
+        let rarityDefinitions = {};
+        let activeCollectionId = 'TOTAL';
+        let draggedElement = null;
+        let isDragging = false;
+        let app, db, auth;
+
+        // --- 2. FUNCIONES BASE ---
+        function formatCardNumber(num) { return String(num).padStart(3, '0'); }
+
+        function getPokemonTypeColor(type) {
+            return { 
+                "PLANTA": "#4c9a4e", "FUEGO": "#e35e38", "AGUA": "#4a90e2", "ELECTRICO": "#f5c320", 
+                "PSIQUICO": "#904d80", "LUCHA": "#996d44", "OSCURO": "#1a4734", 
+                "METAL": "#a6a6a6", "DRAGON": "#af601a", 
+                "NORMAL": "#FFFFFF", "HERRAMIENTA": "#777777" 
+            }[type.toUpperCase()] || '#cccccc';
+        }
+
+        function hexToRgba(hex, a) {
+            if (!hex || hex[0] !== '#') return `rgba(200,200,200,${a})`;
+            const r = parseInt(hex.slice(1,3), 16), g = parseInt(hex.slice(3,5), 16), b = parseInt(hex.slice(5,7), 16);
+            return `rgba(${r},${g},${b},${a})`;
+        }
+
+        function calculateCollectionStats(cards) {
+            const counts = { variantCounts: {}, uniqueOwnedCount: 0 };
+            CARD_VARIANTS.forEach(v => counts.variantCounts[v.key] = 0);
+            const ownedKeys = new Set();
+            cards.forEach(c => {
+                const total = Object.values(c.count).reduce((sum, val) => sum + val, 0);
+                if (total > 0) ownedKeys.add(`${c.numeroCarta}/${c.totalCartas}`);
+                CARD_VARIANTS.forEach(v => { counts.variantCounts[v.key] += (c.count[v.key] || 0); });
+            });
+            counts.uniqueOwnedCount = ownedKeys.size;
+            return counts;
+        }
+
+        function calculateGlobalStats(cards) {
+            const owned = new Set();
+            let physical = 0;
+            cards.forEach(c => {
+                const total = Object.values(c.count).reduce((s, v) => s + v, 0);
+                if (total > 0) owned.add(`${c.collectionId}-${c.numeroCarta}`);
+                physical += total;
+            });
+            return { uniqueCardsCount: owned.size, totalPhysicalCards: physical };
+        }
+
+        // --- 3. DIBUJADO ---
+
+        function renderVariantSummaryTable(variantCounts, enabledKeys) {
+            const activeVariants = CARD_VARIANTS.filter(v => enabledKeys.includes(v.key));
+            return `
+                <div class="overflow-x-auto w-full">
+                    <table class="w-full text-center text-[9px] bg-white/10 rounded-xl border dark:border-gray-600">
+                        <thead class="bg-gray-50 dark:bg-gray-900/50 border-b dark:border-gray-600">
+                            <tr>
+                                ${activeVariants.map(v => `<th class="px-1 py-0.5 font-black uppercase text-[8px]">${v.abreviacion}</th>`).join('')}
+                                <th class="px-1 py-0.5 font-black bg-indigo-50 dark:bg-indigo-900/30 text-[8px]">T</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                ${activeVariants.map(v => `<td class="px-1 py-1 font-black border-r dark:border-gray-600 last:border-r-0 text-gray-800 dark:text-white">${variantCounts[v.key] || 0}</td>`).join('')}
+                                <td class="px-1 py-1 font-black text-indigo-700 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-900/30">${Object.values(variantCounts).reduce((a,b)=>a+b,0)}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>`;
+        }
+
+        function renderTabs(collections) {
+            const container = document.getElementById('tabs-container');
+            if (!container) return;
+            container.querySelectorAll('.collection-tab').forEach(t => t.remove());
+            const addBtn = document.getElementById('add-tab-button');
+            const sorted = Object.values(collections).sort((a,b) => (a.order || 0) - (b.order || 0));
+
+            sorted.forEach(coll => {
+                const btn = document.createElement('button');
+                btn.className = `collection-tab tab-button py-2 px-6 text-[10px] font-black uppercase tracking-widest border-b-4 border-transparent transition cursor-move ${coll.id === activeCollectionId ? 'bg-white/50 dark:bg-gray-700/50' : 'text-gray-400'}`;
+                btn.dataset.collectionId = coll.id;
+                btn.draggable = true;
+                btn.textContent = coll.abreviacion;
+                btn.style.borderBottomColor = coll.color;
+                if(coll.id === activeCollectionId) btn.style.color = coll.color;
+                btn.onclick = () => window.handleTabClick(coll.id);
+                btn.ondragstart = window.dragStart; btn.ondragenter = window.dragEnter; btn.ondragleave = window.dragLeave; btn.ondragend = window.dragEnd;
+                container.insertBefore(btn, addBtn);
+            });
+            const rTab = document.getElementById('tab-rareza') || document.createElement('button');
+            rTab.id = 'tab-rareza';
+            rTab.className = `tab-button py-2 px-6 text-[10px] font-black uppercase tracking-widest transition border-b-4 border-transparent ${activeCollectionId === 'RAREZA' ? 'border-indigo-600 text-indigo-600 bg-white/50 dark:bg-gray-700/50' : 'text-gray-400'}`;
+            rTab.textContent = 'RAREZA'; rTab.onclick = () => window.handleTabClick('RAREZA');
+            container.insertBefore(rTab, addBtn);
+            const totalTab = document.getElementById('tab-total');
+            totalTab.className = `tab-button py-2 px-6 text-[10px] font-black uppercase tracking-widest transition border-b-4 border-transparent ${activeCollectionId === 'TOTAL' ? 'border-indigo-600 text-indigo-600 bg-white/50 dark:bg-gray-700/50' : 'text-gray-400'}`;
+        }
+
+        function renderTotalTab(collections, cards) {
+            const statsGlobal = calculateGlobalStats(cards);
+            let collectionsHtml = Object.values(collections).sort((a,b) => (a.order||0) - (b.order||0)).map(coll => {
+                const collCards = cards.filter(c => c.collectionId === coll.id);
+                const stats = calculateCollectionStats(collCards);
+                const progressPercent = Math.round((stats.uniqueOwnedCount / coll.cantidad) * 100);
+                return `
+                    <div class="collection-summary-item bg-card-custom rounded-3xl shadow-lg hover:shadow-2xl border-2 cursor-move transition-all duration-300 flex flex-col overflow-hidden" 
+                         style="border-color: ${coll.color}" data-collection-id="${coll.id}" draggable="true" ondragstart="window.dragStart(event)" ondragenter="window.dragEnter(event)" ondragleave="window.dragLeave(event)" ondragend="window.dragEnd(event)">
+                        <div class="relative w-full h-36 bg-gray-200 dark:bg-gray-700 cursor-pointer overflow-hidden" onclick="window.setActiveTab('${coll.id}')">
+                            <img src="${coll.imagen}" class="w-full h-full object-cover transition-transform duration-500 hover:scale-110" onerror="this.src='https://placehold.co/400x200?text=${coll.abreviacion}';">
+                            <div class="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent"></div>
+                            <div class="absolute bottom-3 left-4 text-left">
+                                <h4 class="font-black text-white text-md uppercase tracking-tighter drop-shadow-lg">${coll.nombre}</h4>
+                                <span class="text-[9px] font-black text-white/90 uppercase tracking-[0.2em]">${coll.abreviacion}</span>
+                            </div>
+                            <div class="absolute top-3 right-3 bg-white/95 dark:bg-gray-800/95 px-3 py-1 rounded-full shadow-xl text-[10px] font-black" style="color: ${coll.color}">${progressPercent}%</div>
+                        </div>
+                        <div class="p-4 flex flex-col gap-4 flex-grow">
+                            <div class="flex justify-between items-center text-[10px] font-black uppercase text-gray-800 dark:text-white tracking-widest">
+                                <span>Únicas</span> <span class="text-indigo-600 dark:text-indigo-400">${stats.uniqueOwnedCount} / ${coll.cantidad}</span>
+                            </div>
+                            <div class="w-full bg-gray-100 dark:bg-gray-900 rounded-full h-2 overflow-hidden shadow-inner">
+                                <div class="h-full transition-all duration-1000 ease-out" style="width: ${progressPercent}%; background-color: ${coll.color}"></div>
+                            </div>
+                            <div class="mt-auto">${renderVariantSummaryTable(stats.variantCounts, coll.enabledVariants || CARD_VARIANTS.map(v => v.key))}</div>
+                        </div>
+                    </div>`;
+            }).join('');
+            document.getElementById('collection-content').innerHTML = `
+                <div class="bg-card-custom p-8 rounded-3xl shadow-xl mb-10 border-t-8 border-indigo-600 text-center">
+                    <div class="grid grid-cols-3 gap-6">
+                        <div class="p-4 bg-indigo-50/50 dark:bg-indigo-900/30 rounded-2xl border-b-4 border-indigo-300 dark:border-indigo-700 shadow-sm"><p class="text-4xl font-black text-indigo-700 dark:text-indigo-400 tracking-tighter">${Object.keys(collections).length}</p><p class="text-[10px] font-black uppercase text-gray-400 tracking-widest text-gray-800 dark:text-white">Sets</p></div>
+                        <div class="p-4 bg-yellow-50/50 dark:bg-yellow-900/30 rounded-2xl border-b-4 border-yellow-300 dark:border-yellow-700 shadow-sm"><p class="text-4xl font-black text-yellow-700 dark:text-yellow-400 tracking-tighter">${statsGlobal.uniqueCardsCount}</p><p class="text-[10px] font-black uppercase text-gray-400 tracking-widest text-gray-800 dark:text-white">Únicas</p></div>
+                        <div class="p-4 bg-green-50/50 dark:bg-green-900/30 rounded-2xl border-b-4 border-green-300 dark:border-green-700 shadow-sm"><p class="text-4xl font-black text-green-700 dark:text-green-400 tracking-tighter">${statsGlobal.totalPhysicalCards}</p><p class="text-[10px] font-black uppercase text-gray-400 tracking-widest text-gray-800 dark:text-white">Físicas</p></div>
+                    </div>
+                </div>
+                <div id="total-collection-details" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-8 pb-20" ondragover="window.dragOver(event)" ondrop="window.drop(event)">
+                    ${collectionsHtml || '<p class="text-center col-span-full py-20 text-gray-400 font-black uppercase tracking-widest">Crea tu primer set Lalo</p>'}
+                </div>`;
+        }
+
+        function renderCardItem(card) {
+            const coll = collectionsData[card.collectionId];
+            const enabledKeys = coll ? coll.enabledVariants : CARD_VARIANTS.map(v => v.key);
+            const activeVars = CARD_VARIANTS.filter(v => enabledKeys.includes(v.key));
+            const typeColor = getPokemonTypeColor(card.tipo);
+            const bg = hexToRgba(typeColor, 0.5); 
+            const textColor = card.tipo === 'NORMAL' ? 'text-gray-900' : 'text-white';
+            const rarImg = card.rarezaImagenURL ? `<img src="${card.rarezaImagenURL}" class="rareza-icon" onerror="this.style.display='none'">` : '';
+            return `
+                <div class="rounded-3xl shadow-lg overflow-hidden border-2 flex flex-col transition hover:scale-105 hover:shadow-2xl" style="border-color: ${typeColor}; background-color: ${bg};">
+                    <div class="p-3 flex justify-between items-center bg-white/40 dark:bg-gray-900/40">
+                        <span class="text-[10px] font-black px-3 py-1 rounded-full ${textColor} uppercase shadow-sm" style="background-color: ${typeColor}">${card.tipo}</span>
+                        <span class="text-[11px] font-mono font-black text-gray-800 dark:text-white">${formatCardNumber(card.numeroCarta)}/${formatCardNumber(card.totalCartas)}</span>
+                    </div>
+                    <div class="cursor-pointer card-img-container" onclick="window.editCard('${card.id}')">
+                        <img src="${card.imagenURL}" class="absolute inset-0 w-full h-full object-contain p-2 drop-shadow-2xl" onerror="this.src='https://placehold.co/150x210?text=Card';">
+                    </div>
+                    <div class="p-4 bg-white/90 dark:bg-gray-800/90 flex-grow border-t dark:border-gray-700">
+                        <h4 class="text-[11px] font-black truncate mb-3 flex items-center gap-1 uppercase tracking-tighter text-gray-900 dark:text-white text-left">${rarImg} ${card.nombre}</h4>
+                        <div class="space-y-2">
+                            ${activeVars.map(v => `
+                                <div class="flex justify-between items-center text-[10px]">
+                                    <span class="font-black text-gray-500 uppercase tracking-tighter">${v.abreviacion}</span>
+                                    <div class="flex items-center gap-2">
+                                        <button class="w-5 h-5 bg-gray-200 dark:bg-gray-700 rounded-full flex items-center justify-center font-black hover:bg-gray-300 transition active:scale-90" onclick="window.updateCardCount('${card.id}','${v.key}',-1)">-</button>
+                                        <span class="w-4 text-center font-black text-gray-800 dark:text-white">${card.count[v.key] || 0}</span>
+                                        <button class="w-5 h-5 bg-indigo-600 text-white rounded-full flex items-center justify-center font-black hover:bg-indigo-700 transition active:scale-90" onclick="window.updateCardCount('${card.id}','${v.key}',1)">+</button>
+                                    </div>
+                                </div>`).join('')}
+                        </div>
+                    </div>
+                </div>`;
+        }
+
+        function renderCollection(id, cards) {
+            const coll = collectionsData[id]; if (!coll) return;
+            const stats = calculateCollectionStats(cards);
+            const enabledKeys = coll.enabledVariants || CARD_VARIANTS.map(v => v.key);
+            const variantsConfigHtml = CARD_VARIANTS.map(v => `
+                <label class="flex items-center gap-2 bg-white/50 dark:bg-gray-700/50 p-3 rounded-xl cursor-pointer hover:bg-white dark:hover:bg-gray-700 transition border dark:border-gray-600 shadow-sm active:scale-95">
+                    <input type="checkbox" class="w-5 h-5 text-indigo-600 rounded-lg" onchange="window.updateCollectionVariants('${coll.id}','${v.key}',this.checked)" ${enabledKeys.includes(v.key) ? 'checked' : ''}>
+                    <span class="text-[10px] font-black uppercase tracking-widest text-gray-800 dark:text-white">${v.label}</span>
+                </label>`).join('');
+
+            document.getElementById('collection-content').innerHTML = `
+                <div class="bg-card-custom p-8 rounded-3xl shadow-xl border-t-8 mb-8" style="border-top-color: ${coll.color}">
+                    <div class="flex flex-col md:flex-row justify-between items-center gap-8 mb-8">
+                        <div class="flex items-center gap-6">
+                            <img src="${coll.imagen}" class="w-32 h-32 object-cover rounded-3xl shadow-2xl border-4 border-white dark:border-gray-600" onerror="this.src='https://placehold.co/200x200?text=${coll.abreviacion}';">
+                            <div class="text-left">
+                                <h2 class="text-5xl font-black uppercase tracking-tighter text-gray-900 dark:text-white italic">${coll.nombre}</h2>
+                                <p class="text-gray-500 font-black uppercase text-sm tracking-[0.3em] mt-1">${coll.abreviacion} • Checklist: ${stats.uniqueOwnedCount} / ${coll.cantidad}</p>
+                            </div>
+                        </div>
+                        <div class="bg-white/60 dark:bg-gray-900/60 p-5 rounded-3xl border dark:border-gray-600 shadow-inner w-full md:w-auto text-center">
+                            <p class="text-[10px] font-black text-gray-400 mb-3 uppercase tracking-widest text-gray-800 dark:text-white">Resumen del Set</p>
+                            ${renderVariantSummaryTable(stats.variantCounts, enabledKeys)}
+                        </div>
+                    </div>
+                    <div class="bg-indigo-50/50 dark:bg-indigo-900/10 p-5 rounded-3xl border-4 border-dashed border-indigo-100 dark:border-indigo-900/30 mb-8">
+                        <div class="grid grid-cols-2 sm:grid-cols-5 gap-4 w-full">${variantsConfigHtml}</div>
+                    </div>
+                    <div class="flex flex-wrap justify-center md:justify-end gap-4 border-t dark:border-gray-700 pt-8 text-left">
+                        <button class="bg-white dark:bg-gray-700 px-8 py-3 rounded-2xl font-black shadow hover:bg-gray-50 transition text-[11px] uppercase tracking-widest border dark:border-gray-600" onclick="window.openEditCollectionModal('${coll.id}')">Configuración</button>
+                        <button class="bg-indigo-600 text-white px-8 py-3 rounded-2xl font-black shadow-2xl hover:bg-indigo-700 transition text-[11px] uppercase tracking-widest" onclick="window.openAddCardModal('${coll.id}','${coll.nombre}',${coll.cantidad})">Añadir Carta</button>
+                        <button class="bg-green-600 text-white px-8 py-3 rounded-2xl font-black shadow-2xl hover:bg-green-700 transition text-[11px] uppercase tracking-widest" onclick="window.exportTableToCSV('${coll.id}')">Excel</button>
+                        <button class="bg-red-600 text-white px-8 py-3 rounded-2xl font-black shadow-2xl hover:bg-red-700 transition text-[11px] uppercase tracking-widest" onclick="window.confirmCollectionDeletion('${coll.id}')">Borrar Set</button>
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-6 pb-20" id="cards-list">
+                    ${cards.sort((a,b)=>a.numeroCarta-b.numeroCarta).map(renderCardItem).join('')}
+                </div>`;
+        }
+
+        function renderRarityTab(defs) {
+            const rows = Object.keys(defs).map(r => `
+                <div class="flex items-center gap-4 p-4 border-b dark:border-gray-700 bg-white/40 dark:bg-gray-800/40 hover:bg-white dark:hover:bg-gray-800 transition text-left">
+                    <span class="w-32 font-black text-sm uppercase tracking-tighter text-gray-800 dark:text-white">${r}</span>
+                    <input type="url" id="r-url-${r.replace(/\s/g,'_')}" value="${defs[r]?.imageUrl || ''}" class="flex-grow border dark:border-gray-600 bg-transparent p-2 rounded-lg text-sm outline-none focus:ring-2 focus:ring-indigo-500 text-gray-800 dark:text-white" placeholder="https://...">
+                    <button onclick="window.saveRarityDefinition('${r}')" class="bg-indigo-600 text-white px-6 py-2 rounded-xl font-black uppercase text-[10px] shadow-md">Guardar</button>
+                    <button onclick="window.confirmDeleteRarity('${r}')" class="bg-red-100 dark:bg-red-900/30 text-red-600 p-2 rounded-lg hover:bg-red-200 transition"><svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M9 2a1 1 0 00-.894.553L7.382 4H4a1 1 0 000 2v10a2 2 0 002 2h8a2 2 0 002-2V6a1 1 0 100-2h-3.382l-.724-1.447A1 1 0 0011 2H9zM7 8a1 1 0 012 0v6a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v6a1 1 0 102 0V8a1 1 0 00-1-1z" clip-rule="evenodd"></path></svg></button>
+                </div>`).join('');
+            document.getElementById('collection-content').innerHTML = `
+                <div class="bg-card-custom rounded-2xl shadow-xl p-8 border border-white dark:border-gray-700 max-w-4xl mx-auto">
+                    <h2 class="text-3xl font-black mb-6 border-b dark:border-gray-700 pb-4 uppercase tracking-tighter italic text-gray-900 dark:text-white text-left"> Rarezas</h2>
+                    <div class="bg-indigo-600 p-6 rounded-2xl shadow-lg mb-8 text-white text-center">
+                        <h3 class="font-black uppercase text-sm mb-4 tracking-widest italic text-white">¿Nueva rareza Lalo?</h3>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <input type="text" id="new-rarity-name" class="p-2 rounded-lg text-gray-800 outline-none font-bold" placeholder="Nombre">
+                            <div class="flex gap-2">
+                                <input type="url" id="new-rarity-url" class="flex-grow p-2 rounded-lg text-gray-800 outline-none text-xs" placeholder="URL Icono">
+                                <button onclick="window.addNewRarity()" class="bg-yellow-400 text-indigo-900 px-6 py-2 rounded-lg font-black uppercase hover:bg-yellow-300 transition shadow-md text-xs">Añadir</button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="space-y-1">${rows}</div>
+                </div>`;
+        }
+
+        // --- 4. PERSISTENCIA ---
+
+        function loadDataLocally() {
+            const data = localStorage.getItem(LOCAL_STORAGE_KEY);
+            if (data) {
+                const parsed = JSON.parse(data);
+                collectionsData = parsed.collections || {};
+                allCards = parsed.cards || [];
+            }
+            const rar = localStorage.getItem(RARITY_LOCAL_KEY);
+            if (rar) { rarityDefinitions = JSON.parse(rar); } 
+            else { rarityDefinitions = {}; DEFAULT_RARITIES.forEach(r => rarityDefinitions[r] = { name: r, imageUrl: '' }); }
+            
+            const theme = localStorage.getItem('pokemon_theme_lalo') || 'system';
+            window.setTheme(theme);
+        }
+
+        function saveDataLocally() {
+            if (isFirebaseEnabled) return;
+            localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify({ collections: collectionsData, cards: allCards }));
+            localStorage.setItem(RARITY_LOCAL_KEY, JSON.stringify(rarityDefinitions));
+        }
+
+        function finishLoading() {
+            const overlay = document.getElementById('loading-overlay');
+            if (overlay) {
+                overlay.style.opacity = '0';
+                setTimeout(() => {
+                    overlay.classList.add('hidden');
+                    document.getElementById('app-container').classList.remove('hidden');
+                    window.setActiveTab('TOTAL');
+                }, 300);
+            }
+        }
+
+        function setupFirestoreListeners() {
+            if (!isFirebaseEnabled) return;
+            onSnapshot(doc(db, `artifacts/${appId}/users/${userId}/rarezas`, 'definitions'), (snap) => {
+                if (snap.exists()) rarityDefinitions = snap.data().data || {};
+                else { rarityDefinitions = {}; DEFAULT_RARITIES.forEach(r => rarityDefinitions[r] = { name: r, imageUrl: '' }); }
+                if (activeCollectionId === 'RAREZA') renderRarityTab(rarityDefinitions);
+            });
+            onSnapshot(collection(db, `artifacts/${appId}/users/${userId}/colecciones`), (snap) => {
+                collectionsData = {};
+                snap.forEach(d => {
+                    const data = { id: d.id, ...d.data() };
+                    if (!data.enabledVariants) data.enabledVariants = CARD_VARIANTS.map(v => v.key);
+                    collectionsData[d.id] = data;
+                });
+                renderTabs(collectionsData);
+                window.setActiveTab(activeCollectionId);
+            });
+            onSnapshot(collection(db, `artifacts/${appId}/users/${userId}/cartas`), (snap) => {
+                allCards = [];
+                snap.forEach(d => allCards.push({ id: d.id, ...d.data() }));
+                window.setActiveTab(activeCollectionId);
+            });
+        }
+
+        // --- 5. VINCULACIÓN GLOBAL (REGISTRO INICIAL) ---
+
+        window.setActiveTab = function(id) {
+            activeCollectionId = id;
+            renderTabs(collectionsData);
+            const content = document.getElementById('collection-content');
+            if (!content) return;
+            content.innerHTML = '';
+            if (id === 'TOTAL') renderTotalTab(collectionsData, allCards);
+            else if (id === 'RAREZA') renderRarityTab(rarityDefinitions);
+            else if (collectionsData[id]) renderCollection(id, allCards.filter(c => c.collectionId === id));
+        };
+
+        window.handleTabClick = (id) => { if (!isDragging) window.setActiveTab(id); };
+        window.toggleThemeMenu = () => { document.getElementById('theme-dropdown').classList.toggle('hidden'); };
+
+        window.setTheme = (theme, customUrl = null) => {
+            const root = document.documentElement;
+            const body = document.body;
+            body.style.backgroundImage = '';
+            if (theme === 'dark') { root.classList.add('dark'); localStorage.setItem('pokemon_theme_lalo', 'dark'); }
+            else if (theme === 'light') { root.classList.remove('dark'); localStorage.setItem('pokemon_theme_lalo', 'light'); }
+            else if (theme === 'system') { 
+                if (window.matchMedia('(prefers-color-scheme: dark)').matches) root.classList.add('dark'); 
+                else root.classList.remove('dark'); 
+                localStorage.setItem('pokemon_theme_lalo', 'system'); 
+            }
+            else if (theme === 'custom') { 
+                const url = customUrl || localStorage.getItem('pokemon_bg_url_lalo'); 
+                if (url) { body.style.backgroundImage = `url('${url}')`; localStorage.setItem('pokemon_bg_url_lalo', url); localStorage.setItem('pokemon_theme_lalo', 'custom'); } 
+            }
+            document.getElementById('theme-dropdown').classList.add('hidden');
+        };
+
+        window.promptCustomBackground = () => {
+            const url = prompt("Lalo, pega el link de la imagen que quieres de fondo:", "");
+            if (url) window.setTheme('custom', url);
+        };
+
+        window.openCreateCollectionModal = () => {
+            document.getElementById('collection-modal-title').textContent = "Nueva Colección";
+            document.getElementById('edit-collection-id').value = '';
+            document.getElementById('create-collection-form').reset();
+            document.getElementById('create-collection-modal').classList.replace('hidden', 'flex');
+        };
+
+        window.openEditCollectionModal = (id) => {
+            const coll = collectionsData[id]; if(!coll) return;
+            document.getElementById('collection-modal-title').textContent = "Editar Colección";
+            document.getElementById('edit-collection-id').value = id;
+            document.getElementById('collection-nombre').value = coll.nombre;
+            document.getElementById('collection-abreviacion').value = coll.abreviacion;
+            document.getElementById('collection-cantidad').value = coll.cantidad;
+            document.getElementById('collection-color').value = coll.color;
+            document.getElementById('collection-imagen').value = coll.imagen;
+            document.getElementById('create-collection-modal').classList.replace('hidden', 'flex');
+        };
+
+        window.closeCreateCollectionModal = () => document.getElementById('create-collection-modal').classList.replace('flex', 'hidden');
+        window.closeAddCardModal = () => document.getElementById('add-card-modal').classList.replace('flex', 'hidden');
+        window.closeConfirmModal = () => document.getElementById('confirm-modal').classList.replace('flex', 'hidden');
+        window.closeMessageModal = () => document.getElementById('message-modal').classList.replace('flex', 'hidden');
+
+        window.saveCollection = async (e) => {
+            e.preventDefault();
+            const editId = document.getElementById('edit-collection-id').value;
+            const data = { 
+                nombre: document.getElementById('collection-nombre').value.trim(),
+                abreviacion: document.getElementById('collection-abreviacion').value.trim().toUpperCase(),
+                cantidad: parseInt(document.getElementById('collection-cantidad').value),
+                color: document.getElementById('collection-color').value,
+                imagen: document.getElementById('collection-imagen').value.trim(),
+            };
+            if (isFirebaseEnabled && userId !== 'anonimo') {
+                if (editId) await updateDoc(doc(db, `artifacts/${appId}/users/${userId}/colecciones`, editId), data);
+                else await addDoc(collection(db, `artifacts/${appId}/users/${userId}/colecciones`), { ...data, order: Object.keys(collectionsData).length + 1, enabledVariants: CARD_VARIANTS.map(v => v.key), createdAt: new Date().toISOString() });
+            } else {
+                if (editId) collectionsData[editId] = { ...collectionsData[editId], ...data };
+                else { const id = 'local-' + Date.now(); collectionsData[id] = { id, ...data, order: Object.keys(collectionsData).length + 1, enabledVariants: CARD_VARIANTS.map(v => v.key) }; }
+                saveDataLocally(); window.setActiveTab(editId || 'TOTAL');
+            }
+            window.closeCreateCollectionModal();
+        };
+
+        window.openAddCardModal = (id, name, total) => {
+            document.getElementById('card-collection-id').value = id;
+            document.getElementById('card-collection-total-cards').value = total;
+            const ts = document.getElementById('card-numero-total'); if(ts) ts.textContent = `/ ${formatCardNumber(total)}`;
+            document.getElementById('card-tipo').innerHTML = POKEMON_TYPES.map(t => `<option value="${t}">${t}</option>`).join('');
+            const rOptions = Object.keys(rarityDefinitions).sort().map(r => `<option value="${r}">${r}</option>`).join('');
+            document.getElementById('card-rareza').innerHTML = rOptions;
+            document.getElementById('card-document-id').value = '';
+            document.getElementById('add-card-form').reset();
+            window.updateRarityImagePreview();
+            document.getElementById('add-card-modal').classList.replace('hidden', 'flex');
+        };
+
+        window.updateRarityImagePreview = () => {
+            const r = document.getElementById('card-rareza').value;
+            document.getElementById('card-rareza-imagen').value = rarityDefinitions[r]?.imageUrl || '';
+        };
+
+        window.saveCard = async (e) => {
+            e.preventDefault();
+            const docId = document.getElementById('card-document-id').value;
+            const file = document.getElementById('card-imagen-file').files[0];
+            let img = document.getElementById('card-imagen').value.trim();
+            if (file) img = await new Promise(res => { const rd = new FileReader(); rd.onload = () => res(rd.result); rd.readAsDataURL(file); });
+            const rareza = document.getElementById('card-rareza').value;
+            const cardData = {
+                collectionId: document.getElementById('card-collection-id').value,
+                numeroCarta: parseInt(document.getElementById('card-numero').value),
+                totalCartas: parseInt(document.getElementById('card-collection-total-cards').value),
+                nombre: document.getElementById('card-nombre').value.trim(),
+                tipo: document.getElementById('card-tipo').value,
+                rareza: rareza,
+                imagenURL: img,
+                rarezaImagenURL: rarityDefinitions[rareza]?.imageUrl || ''
+            };
+            if (isFirebaseEnabled && userId !== 'anonimo') {
+                if (docId) await updateDoc(doc(db, `artifacts/${appId}/users/${userId}/cartas`, docId), cardData);
+                else await addDoc(collection(db, `artifacts/${appId}/users/${userId}/cartas`), { ...cardData, count: Object.fromEntries(CARD_VARIANTS.map(v => [v.key, 0])) });
+            } else {
+                if (docId) { const i = allCards.findIndex(c => c.id === docId); allCards[i] = { ...allCards[i], ...cardData }; }
+                else allCards.push({ id: 'local-'+Date.now(), ...cardData, count: Object.fromEntries(CARD_VARIANTS.map(v => [v.key, 0])) });
+                saveDataLocally(); window.setActiveTab(cardData.collectionId);
+            }
+            window.closeAddCardModal();
+        };
+
+        window.updateCardCount = async (id, key, change) => {
+            const card = allCards.find(c => c.id === id); if (!card) return;
+            const newVal = Math.max(0, (card.count[key] || 0) + change);
+            if (isFirebaseEnabled && userId !== 'anonimo') await updateDoc(doc(db, `artifacts/${appId}/users/${userId}/cartas`, id), { [`count.${key}`]: newVal });
+            else { card.count[key] = newVal; saveDataLocally(); window.setActiveTab(activeCollectionId); }
+        };
+
+        window.editCard = (id) => {
+            const edit = allCards.find(c => c.id === id); if(!edit) return;
+            window.openAddCardModal(edit.collectionId, '', edit.totalCartas);
+            document.getElementById('card-document-id').value = edit.id;
+            document.getElementById('card-numero').value = edit.numeroCarta;
+            document.getElementById('card-nombre').value = edit.nombre;
+            document.getElementById('card-tipo').value = edit.tipo;
+            document.getElementById('card-rareza').value = edit.rareza;
+            document.getElementById('card-imagen').value = edit.imagenURL?.startsWith('data:') ? '' : edit.imagenURL;
+            window.updateRarityImagePreview();
+        };
+
+        window.confirmCollectionDeletion = (id) => { 
+            document.getElementById('delete-action-id').value = id; document.getElementById('delete-action-type').value = 'collection'; 
+            document.getElementById('confirm-text').textContent = "¿Eliminar este set?"; 
+            document.getElementById('confirm-modal').classList.replace('hidden', 'flex');
+        };
+
+        window.addNewRarity = async () => {
+            const name = document.getElementById('new-rarity-name').value.trim().toUpperCase();
+            const url = document.getElementById('new-rarity-url').value.trim();
+            if(!name) return; rarityDefinitions[name] = { name, imageUrl: url };
+            if (isFirebaseEnabled && userId !== 'anonimo') await setDoc(doc(db, `artifacts/${appId}/users/${userId}/rarezas`, 'definitions'), { data: rarityDefinitions });
+            else saveDataLocally(); renderRarityTab(rarityDefinitions);
+            document.getElementById('new-rarity-name').value = ''; document.getElementById('new-rarity-url').value = '';
+        };
+
+        window.confirmDeleteRarity = (name) => {
+            document.getElementById('delete-action-id').value = name; document.getElementById('delete-action-type').value = 'rarity';
+            document.getElementById('confirm-text').textContent = `¿Eliminar la rareza "${name}"?`;
+            document.getElementById('confirm-modal').classList.replace('hidden', 'flex');
+        };
+
+        window.handleConfirmedDelete = async () => {
+            const id = document.getElementById('delete-action-id').value, type = document.getElementById('delete-action-type').value;
+            document.getElementById('confirm-modal').classList.replace('flex', 'hidden');
+            if (isFirebaseEnabled && userId !== 'anonimo') {
+                if (type === 'card') await deleteDoc(doc(db, `artifacts/${appId}/users/${userId}/cartas`, id));
+                else if (type === 'rarity') { delete rarityDefinitions[id]; await setDoc(doc(db, `artifacts/${appId}/users/${userId}/rarezas`, 'definitions'), { data: rarityDefinitions }); renderRarityTab(rarityDefinitions); }
+                else { const batch = writeBatch(db); const snap = await getDocs(query(collection(db, `artifacts/${appId}/users/${userId}/cartas`), where("collectionId", "==", id))); snap.forEach(d => batch.delete(d.ref)); batch.delete(doc(db, `artifacts/${appId}/users/${userId}/colecciones`, id)); await batch.commit(); }
+            } else {
+                if (type === 'card') allCards = allCards.filter(c => c.id !== id);
+                else if (type === 'rarity') { delete rarityDefinitions[id]; saveDataLocally(); renderRarityTab(rarityDefinitions); }
+                else { allCards = allCards.filter(c => c.collectionId !== id); delete collectionsData[id]; saveDataLocally(); window.setActiveTab('TOTAL'); }
+            }
+        };
+
+        window.exportTableToCSV = (id) => {
+            const coll = collectionsData[id], cards = allCards.filter(c => c.collectionId === id).sort((a,b)=>a.numeroCarta-b.numeroCarta);
+            let csv = "N,Carta,Nombre,Tipo,Rareza,Estado," + CARD_VARIANTS.map(v=>v.label).join(",") + ",Total,Imagen\n";
+            cards.forEach((c, i) => {
+                const tot = Object.values(c.count).reduce((s,v)=>s+v, 0);
+                const imgLink = c.imagenURL ? `"${c.imagenURL.replace(/"/g, '""')}"` : '""';
+                csv += `${i+1},"${formatCardNumber(c.numeroCarta)}/${formatCardNumber(c.totalCartas)}","${c.nombre}","${c.tipo}","${c.rareza}",${tot>0?"Obtenida":"Faltante"},${CARD_VARIANTS.map(v=>c.count[v.key]||0).join(",")},${tot},${imgLink}\n`;
+            });
+            const blob = new Blob(["\ufeff"+csv], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement("a"); link.href = URL.createObjectURL(blob); link.download = `Reporte_Lalo_${coll?.abreviacion || 'set'}.csv`; link.click();
+        };
+
+        window.updateCollectionVariants = async (id, key, checked) => {
+            const coll = collectionsData[id]; if (!coll) return;
+            let updated = coll.enabledVariants || [];
+            if (checked && !updated.includes(key)) updated.push(key);
+            else if (!checked && updated.includes(key)) updated = updated.filter(v => v !== key);
+            if (isFirebaseEnabled && userId !== 'anonimo') await updateDoc(doc(db, `artifacts/${appId}/users/${userId}/colecciones`, id), { enabledVariants: updated });
+            else { coll.enabledVariants = updated; saveDataLocally(); window.setActiveTab(id); }
+        };
+
+        window.dragStart = (e) => { isDragging = true; draggedElement = e.target; e.dataTransfer.setData('text', e.target.dataset.collectionId); e.target.classList.add('opacity-50'); };
+        window.dragEnter = (e) => { const t = e.target.closest('.collection-tab, .collection-summary-item'); if(t && t !== draggedElement) t.classList.add('drop-target'); };
+        window.dragLeave = (e) => { const t = e.target.closest('.collection-tab, .collection-summary-item'); if(t) t.classList.remove('drop-target'); };
+        window.dragEnd = (e) => { if(draggedElement) draggedElement.classList.remove('opacity-50'); setTimeout(() => isDragging = false, 100); };
+        window.dragOver = (e) => { e.preventDefault(); };
+        window.drop = (e) => {
+            e.preventDefault();
+            const target = e.target.closest('.collection-tab, .collection-summary-item');
+            if (!draggedElement || !target || draggedElement === target) return;
+            target.classList.remove('drop-target');
+            const type = e.target.closest('#tabs-container') ? 'tabs' : 'summaries';
+            const before = e.clientX < target.getBoundingClientRect().left + target.offsetWidth / 2;
+            updateTabOrder(draggedElement.dataset.collectionId, target.dataset.collectionId, before, type);
+        };
+
+        async function updateTabOrder(dragId, targetId, before, type) {
+            const arr = Object.values(collectionsData).sort((a,b) => (a.order||0) - (b.order||0));
+            let ids = arr.map(c => c.id).filter(id => id !== dragId);
+            const idx = ids.indexOf(targetId);
+            ids.splice(before ? idx : idx + 1, 0, dragId);
+            for (let i = 0; i < ids.length; i++) {
+                const id = ids[i]; const n = i + 1; collectionsData[id].order = n;
+                if (isFirebaseEnabled && userId !== 'anonimo') await updateDoc(doc(db, `artifacts/${appId}/users/${userId}/colecciones`, id), { order: n });
+            }
+            if (!isFirebaseEnabled) saveDataLocally(); window.setActiveTab(activeCollectionId);
+        }
+
+        // --- 6. INICIALIZACIÓN ---
+
+        async function setupApp() {
+            loadDataLocally(); // Cargar datos locales y tema primero
+            const configStr = typeof __firebase_config !== 'undefined' ? __firebase_config : null;
+            if (!configStr) {
+                isFirebaseEnabled = false; userId = 'LOCAL_LALO';
+                document.getElementById('user-id-display').textContent = 'Lalo (Modo Local)';
+                finishLoading();
+            } else {
+                try {
+                    const config = JSON.parse(configStr);
+                    app = initializeApp(config); db = getFirestore(app); auth = getAuth(app);
+                    // Persistencia offline de Firestore
+                    enableIndexedDbPersistence(db).catch(err => {
+                        if (err.code === 'failed-precondition') console.warn('[PWA] Firestore offline: múltiples pestañas abiertas');
+                        else if (err.code === 'unimplemented') console.warn('[PWA] Firestore offline no soportado en este navegador');
+                        else console.warn('[PWA] Firestore offline error:', err);
+                    });
+                    onAuthStateChanged(auth, (user) => {
+                        if (user) {
+                            userId = user.uid; isFirebaseEnabled = true;
+                            document.getElementById('user-id-display').textContent = userId;
+                            setupFirestoreListeners();
+                        }
+                        finishLoading();
+                    });
+                    const token = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+                    if (token) await signInWithCustomToken(auth, token); else await signInAnonymously(auth);
+                } catch (e) {
+                    isFirebaseEnabled = false; finishLoading();
+                }
+            }
+        }
+        setupApp();
+
+    </script>
+
+    <!-- ═══ PWA: Service Worker + Offline + Install ════════════ -->
+    <script>
+        // ── Registro del Service Worker ──────────────────────────
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('./sw.js')
+                    .then(reg => console.log('[PWA] Service Worker registrado:', reg.scope))
+                    .catch(err => console.warn('[PWA] Service Worker error:', err));
+            });
+        }
+
+        // ── Indicador online / offline ────────────────────────────
+        const _offlineBadge = document.getElementById('offline-badge');
+        function _updateOnlineStatus() {
+            if (!_offlineBadge) return;
+            if (navigator.onLine) {
+                _offlineBadge.classList.add('hidden');
+                _offlineBadge.classList.remove('flex');
+            } else {
+                _offlineBadge.classList.remove('hidden');
+                _offlineBadge.classList.add('flex');
+            }
+        }
+        window.addEventListener('online',  _updateOnlineStatus);
+        window.addEventListener('offline', _updateOnlineStatus);
+        _updateOnlineStatus();
+
+        // ── Prompt de instalación Android ────────────────────────
+        let _deferredPrompt = null;
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            _deferredPrompt = e;
+            const btn = document.getElementById('install-pwa-btn');
+            if (btn) { btn.classList.remove('hidden'); btn.classList.add('flex'); }
+        });
+
+        window.installPWA = async function () {
+            if (!_deferredPrompt) return;
+            _deferredPrompt.prompt();
+            const { outcome } = await _deferredPrompt.userChoice;
+            console.log('[PWA] Resultado instalación:', outcome);
+            _deferredPrompt = null;
+            const btn = document.getElementById('install-pwa-btn');
+            if (btn) { btn.classList.add('hidden'); btn.classList.remove('flex'); }
+        };
+
+        window.addEventListener('appinstalled', () => {
+            console.log('[PWA] ✅ App instalada correctamente');
+            const btn = document.getElementById('install-pwa-btn');
+            if (btn) { btn.classList.add('hidden'); btn.classList.remove('flex'); }
+        });
+    </script>
+    <!-- ════════════════════════════════════════════════════════ -->
+
+</body>
+</html>
